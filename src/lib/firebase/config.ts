@@ -2,12 +2,40 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
+function sanitizeEnv(value?: string): string | undefined {
+  if (!value) return undefined;
+  // Strip quotes, trailing commas, and whitespace from accidental formatting errors
+  const cleaned = value.trim().replace(/^["']|["',]+$/g, '').trim();
+  return cleaned || undefined;
+}
+
+// Default project configuration for Hotel Insight Dashboard
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDv2jQeEVPD30InuBcU3bwvQPKdgin8_00',
+  authDomain: 'hotel-insight-dashboard.firebaseapp.com',
+  projectId: 'hotel-insight-dashboard',
+  messagingSenderId: '867872444696',
+  appId: '1:867872444696:web:25d7fb4ed5e38d99174e6d',
+};
+
+const apiKey =
+  sanitizeEnv(process.env.NEXT_PUBLIC_FIREBASE_API_KEY) || DEFAULT_FIREBASE_CONFIG.apiKey;
+const authDomain =
+  sanitizeEnv(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN) || DEFAULT_FIREBASE_CONFIG.authDomain;
+const projectId =
+  sanitizeEnv(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) || DEFAULT_FIREBASE_CONFIG.projectId;
+const messagingSenderId =
+  sanitizeEnv(process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID) ||
+  DEFAULT_FIREBASE_CONFIG.messagingSenderId;
+const appId =
+  sanitizeEnv(process.env.NEXT_PUBLIC_FIREBASE_APP_ID) || DEFAULT_FIREBASE_CONFIG.appId;
+
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey,
+  authDomain,
+  projectId,
+  messagingSenderId,
+  appId,
 };
 
 export const isFirebaseConfigured = Boolean(

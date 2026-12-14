@@ -30,7 +30,26 @@ export function LoginScreen() {
         await registerWithEmail(name, email, password);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      const rawMessage = err instanceof Error ? err.message : 'Authentication failed.';
+      if (
+        rawMessage.includes('auth/invalid-credential') ||
+        rawMessage.includes('auth/user-not-found') ||
+        rawMessage.includes('auth/wrong-password')
+      ) {
+        setError(
+          'Invalid email or password. If you do not have an account yet, switch to "Create Staff Account" below to register.'
+        );
+      } else if (rawMessage.includes('auth/email-already-in-use')) {
+        setError(
+          'An account with this email address already exists. Please switch to "Sign In".'
+        );
+      } else if (rawMessage.includes('auth/weak-password')) {
+        setError('Password should be at least 6 characters long.');
+      } else if (rawMessage.includes('auth/too-many-requests')) {
+        setError('Access temporarily disabled due to many failed attempts. Try again later.');
+      } else {
+        setError(rawMessage);
+      }
     } finally {
       setBusy(false);
     }
@@ -71,7 +90,9 @@ export function LoginScreen() {
               {mode === 'signin' ? 'Sign In to Dashboard' : 'Create Staff Account'}
             </CardTitle>
             <CardDescription>
-              Authenticate with your credentials.
+              {mode === 'signin'
+                ? 'Authenticate with your staff credentials.'
+                : 'Register a new Front Office staff account.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -126,15 +147,20 @@ export function LoginScreen() {
             </form>
 
             {isFirebaseConfigured && (
-              <button
-                type="button"
-                onClick={() => setMode(mode === 'signin' ? 'register' : 'signin')}
-                className="w-full text-center text-xs text-primary hover:underline"
-              >
-                {mode === 'signin'
-                  ? 'Need an account? Register as Front Office staff'
-                  : 'Already registered? Sign in'}
-              </button>
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode(mode === 'signin' ? 'register' : 'signin');
+                  }}
+                  className="text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline"
+                >
+                  {mode === 'signin'
+                    ? 'Need an account? Register as Front Office staff'
+                    : 'Already registered? Sign in'}
+                </button>
+              </div>
             )}
           </CardContent>
         </Card>
