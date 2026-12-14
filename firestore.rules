@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && userDoc().data.role == role;
+    }
+
+    function isFrontOffice() {
+      return hasRole('front_office');
+    }
+
+    function isHotelManager() {
+      return hasRole('hotel_manager');
+    }
+
+    function isHeadOffice() {
+      return hasRole('head_office');
+    }
+
+    function isSystemAdmin() {
+      return hasRole('system_admin');
+    }
+
+    function isOperationalStaff() {
+      return isFrontOffice() || isHotelManager() || isSystemAdmin();
+    }
+
+    function isManagerOrAdmin() {
+      return isHotelManager() || isSystemAdmin();
+    }
+
+    // 1. Users collection (Role assignments exclusive to system_admin)
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isSystemAdmin());
+      allow create: if isSystemAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.role == 'front_office'
+      );
+      allow update, delete: if isSystemAdmin();
+    }
+
+    // 2. Master Configuration Collections (Managed exclusively by system_admin)
+    match /venues/{venueId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSystemAdmin();
+    }
+
+    match /expense_categories/{categoryId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSystemAdmin();
+    }
+
+    match /event_types/{eventTypeId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSystemAdmin();
+    }
+
+    match /booking_sources/{sourceId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSystemAdmin();
+    }
+
+    // 3. Rooms collection (Master list managed by system_admin; status updated by operational staff)
+    match /rooms/{roomId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isSystemAdmin();
+      allow update: if isSystemAdmin() || (
+        isOperationalStaff() &&
+        request.resource.data.roomNumber == resource.data.roomNumber &&
+        request.resource.data.roomType == resource.data.roomType
+      );
+    }
+
+    // 4. Reservations collection
+    match /reservations/{reservationId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOperationalStaff();
+      allow delete: if isManagerOrAdmin();
+    }
+
+    // 5. Functions collection (Front office can create Confirmed events; only Manager/Admin can edit or cancel)
+    match /functions/{functionId} {
+      allow read: if isSignedIn();
+      allow create: if isOperationalStaff() && request.resource.data.status == 'Confirmed';
+      allow update: if isManagerOrAdmin() || (
+        isFrontOffice() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['advancePaid'])
+      );
+      allow delete: if isSystemAdmin();
+    }
+
+    // 6. Transactions collection (Unified Financial Ledger)
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn();
+      allow create: if isOperationalStaff();
+      allow update: if isOperationalStaff();
+      allow delete: if isManagerOrAdmin();
+    }
+
+    // 7. Updates collection (Daily Checklist)
+    match /updates/{updateId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOperationalStaff();
+      allow delete: if isManagerOrAdmin();
+    }
+
+    // 8. Daily Summaries collection
+    match /daily_summaries/{dateId} {
+      allow read: if isManagerOrAdmin() || isFrontOffice() || (
+        isHeadOffice() && resource.data.approvalStatus == 'approved'
+      );
+      allow create: if isOperationalStaff() && (
+        request.resource.data.approvalStatus != 'approved' || isManagerOrAdmin()
+      );
+      allow update: if isManagerOrAdmin() || (
+        isFrontOffice() &&
+        request.resource.data.approvalStatus != 'approved'
+      );
+      allow delete: if isSystemAdmin();
+    }
+  }
+}
